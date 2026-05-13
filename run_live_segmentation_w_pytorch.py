@@ -28,15 +28,7 @@ print(f"Usando dispositivo: {device}")
 # Importar modelo pre treinado do Pytorch Hub (pesos pré-treinados no COCO)
 weights = DeepLabV3_ResNet50_Weights.DEFAULT
 net = deeplabv3_resnet50(weights=weights).to(device).eval()
-net = torch.compile(net)
 preprocess = weights.transforms()
-
-# Warm-up do modelo compilado
-dummy_input = torch.zeros((1, 3, 480, 640), dtype=torch.float32, device=device)
-print("Compilando o modelo... Isso pode levar alguns segundos.")
-with torch.no_grad():
-    _ = net(dummy_input)
-print("Compilação concluída! Rede pronta para inferência em tempo real.")
 
 # Cores para as 21 classes
 np.random.seed(42)
