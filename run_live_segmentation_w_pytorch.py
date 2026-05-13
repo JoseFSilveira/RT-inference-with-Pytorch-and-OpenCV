@@ -1,4 +1,4 @@
-AMBIENTE = "ROCM"  # "CUDA" ou "ROCM"
+AMBIENTE = "CUDA"  # "CUDA" ou "ROCM"
 
 import os
 
@@ -7,6 +7,7 @@ if AMBIENTE == "ROCM":
 
 import cv2
 import torch
+import torch.nn.functional as F
 import numpy as np
 from torchvision.models.segmentation import deeplabv3_resnet50, DeepLabV3_ResNet50_Weights
 
@@ -27,7 +28,15 @@ print(f"Usando dispositivo: {device}")
 # Importar modelo pre treinado do Pytorch Hub (pesos pré-treinados no COCO)
 weights = DeepLabV3_ResNet50_Weights.DEFAULT
 net = deeplabv3_resnet50(weights=weights).to(device).eval()
+net = torch.compile(net)
 preprocess = weights.transforms()
+
+# Warm-up do modelo compilado
+dummy_input = torch.zeros((1, 3, 480, 640), dtype=torch.float32, device=device)
+print("Compilando o modelo... Isso pode levar alguns segundos.")
+with torch.no_grad():
+    _ = net(dummy_input)
+print("Compilação concluída! Rede pronta para inferência em tempo real.")
 
 # Cores para as 21 classes
 np.random.seed(42)
@@ -44,7 +53,7 @@ alpha = 0.4
 
 print("Câmera iniciada. Pressione 'q' para sair.")
 
-with torch.no_grad(): 
+with torch.inference_mode(): 
     while True:
         ret, frame = cap.read()
         if not ret: break
@@ -61,6 +70,7 @@ with torch.no_grad():
 
         # O DeepLabV3 devolve um dicionario. A chave 'out' tem o resultado final.
         output = net(input_tensor)['out']
+        output = F.interpolate(output, size=(frame.shape[0], frame.shape[1]), mode='nearest')
         
         # Tirar a maior probabilidade (dimensão 1 e as 21 classes)
         preds = torch.argmax(output[0], dim=0).byte().cpu().numpy()
@@ -79,8 +89,8 @@ with torch.no_grad():
         final_mask = smoothed_mask.astype(np.uint8)
         
         # Estica de volta para o tamanho do frame original com interpolacao linear
-        final_mask = cv2.resize(final_mask, (frame.shape[1], frame.shape[0]), interpolation=cv2.INTER_LINEAR)
-        final_mask = cv2.GaussianBlur(final_mask, (15, 15), 0)
+        #final_mask = cv2.resize(final_mask, (frame.shape[1], frame.shape[0]), interpolation=cv2.INTER_LINEAR)
+        #final_mask = cv2.GaussianBlur(final_mask, (15, 15), 0)
 
         blended = cv2.addWeighted(frame, 0.7, final_mask, 0.6, 0)
         cv2.imshow('DeepLabV3 - ResNet50 (Nativo)', blended)
