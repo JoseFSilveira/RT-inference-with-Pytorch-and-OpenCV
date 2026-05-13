@@ -9,7 +9,7 @@ import cv2
 import torch
 import torch.nn.functional as F
 import numpy as np
-from torchvision.models.segmentation import deeplabv3_resnet50, DeepLabV3_ResNet50_Weights
+from torchvision.models.segmentation import deeplabv3_mobilenet_v3_large, DeepLabV3_MobileNet_V3_Large_Weights
 
 # HABILITAR PARA ROCM APENAS (GPU AMD)
 if AMBIENTE == "ROCM":
@@ -26,8 +26,8 @@ device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f"Usando dispositivo: {device}")
 
 # Importar modelo pre treinado do Pytorch Hub (pesos pré-treinados no COCO)
-weights = DeepLabV3_ResNet50_Weights.DEFAULT
-net = deeplabv3_resnet50(weights=weights).to(device).eval()
+weights = DeepLabV3_MobileNet_V3_Large_Weights.DEFAULT
+net = deeplabv3_mobilenet_v3_large(weights=weights).to(device).eval()
 preprocess = weights.transforms()
 
 # Cores para as 21 classes
